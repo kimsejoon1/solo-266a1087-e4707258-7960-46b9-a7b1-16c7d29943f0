@@ -47,7 +47,7 @@ main {
 
 label { display: block; margin-bottom: .85rem; font-size: .92rem; color: var(--muted); }
 
-input[type=text], input[type=file], textarea {
+input[type=text], input[type=file], textarea, select {
   display: block;
   width: 100%;
   margin-top: .3rem;
@@ -92,3 +92,35 @@ table.list th { color: var(--muted); font-weight: 600; }
 
 details summary { cursor: pointer; color: var(--accent); font-size: .9rem; margin-top: .5rem; }
 details table { margin-top: .75rem; }
+
+.banner {
+  padding: .75rem 1rem;
+  border-radius: 6px;
+  margin: .75rem 0;
+  font-size: .95rem;
+}
+.banner.success { background: var(--accent-soft); color: var(--accent); border: 1px solid var(--accent); }
+.banner.error { background: var(--error-soft); color: var(--error); border: 1px solid var(--error); }
+.banner.warn { background: #fff7e6; color: #8a5a00; border: 1px solid #d8a944; }
+
+.tag {
+  display: inline-block;
+  background: #eef1f5;
+  border: 1px solid var(--line);
+  border-radius: 999px;
+  padding: .1rem .6rem;
+  margin: .15rem .2rem .15rem 0;
+  font-size: .82rem;
+  color: var(--ink);
+}
+.error-tag { background: var(--error-soft); border-color: var(--error); color: var(--error); }
+
+.button-link {
+  display: inline-block;
+  background: var(--accent);
+  color: #fff !important;
+  border-radius: 6px;
+  padding: .5rem 1.1rem;
+  text-decoration: none;
+}
+.button-link:hover { filter: brightness(1.08); }

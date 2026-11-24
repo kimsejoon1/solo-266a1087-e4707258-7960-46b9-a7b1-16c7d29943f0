@@ -18,7 +18,7 @@ from flask import (
     url_for,
 )
 
-from . import db, export
+from . import db, export, verify
 from .submission import ValidationError, parse_submission
 
 bp = Blueprint("main", __name__)
@@ -205,6 +205,80 @@ def download(publish_no: str):
     )
     response.headers["Content-Type"] = "text/csv; charset=utf-8"
     return response
+
+
+@bp.get("/verify")
+def verify_form():
+    return render_template(
+        "verify.html",
+        publications=db.list_publications(),
+        message=None,
+        message_category=None,
+        result=None,
+    )
+
+
+@bp.post("/verify")
+@bp.post("/reconcile")
+def reconcile_upload():
+    publish_no = (request.form.get("publish_no") or "").strip()
+    if not publish_no and request.is_json:
+        data = request.get_json(silent=True) or {}
+        publish_no = str(
+            data.get("publish_no") or data.get("发布号") or ""
+        ).strip()
+    if not publish_no:
+        return _verify_fail("请选择或填写发布号。", 400)
+
+    if request.is_json:
+        data = request.get_json(silent=True) or {}
+        try:
+            upload = verify.rows_from_json(data)
+        except verify.VerificationError as exc:
+            return {"ok": False, "error": str(exc)}, 400
+    else:
+        upload_file = request.files.get("csv_file")
+        if upload_file is None or not upload_file.filename:
+            return _verify_fail("请上传原四列 CSV 文件。", 400)
+        raw = upload_file.read(MAX_JSON_BYTES + 1)
+        if len(raw) > MAX_JSON_BYTES:
+            return _verify_fail("CSV 文件过大。", 413)
+        try:
+            upload = verify.parse_csv_bytes(raw)
+        except verify.VerificationError as exc:
+            return _verify_fail(str(exc), 400)
+
+    try:
+        result = verify.reconcile(publish_no, upload)
+    except verify.UnknownPublication:
+        if request.is_json:
+            return {"ok": False, "error": f"未找到发布号：{publish_no}"}, 404
+        abort(404)
+
+    if request.is_json:
+        return result.to_dict(), 200
+    return render_template(
+        "verify.html",
+        publications=db.list_publications(),
+        message=None,
+        message_category=None,
+        result=result,
+    )
+
+
+def _verify_fail(message: str, status: int):
+    if request.is_json:
+        return {"ok": False, "error": message}, status
+    return (
+        render_template(
+            "verify.html",
+            publications=db.list_publications(),
+            message=message,
+            message_category="error",
+            result=None,
+        ),
+        status,
+    )
 
 
 @bp.get("/healthz")

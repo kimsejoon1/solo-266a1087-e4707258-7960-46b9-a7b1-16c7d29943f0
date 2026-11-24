@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>对照表核对</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <h1>地名对照表核对</h1>
+  <p class="sub">选择发布号并上传转存的原四列 CSV（行号、旧名、今名、依据档号），核对整份文件能否用馆藏记录复算。</p>
+  <p class="sub"><a href="{{ url_for('main.index') }}">← 返回供数首页</a></p>
+</header>
+
+{% if message %}
+  <ul class="flash">
+    <li class="{{ message_category or 'info' }}">{{ message }}</li>
+  </ul>
+{% endif %}
+
+<main>
+  <section class="card">
+    <h2>上传核对</h2>
+    <form method="post" action="{{ url_for('main.reconcile_upload') }}" enctype="multipart/form-data">
+      <label>发布号
+        <select name="publish_no" required>
+          <option value="" disabled selected>请选择发布号</option>
+          {% for p in publications %}
+            <option value="{{ p['publish_no'] }}">{{ p['publish_no'] }}（{{ p['entry_count'] }} 行）</option>
+          {% endfor %}
+        </select>
+      </label>
+      <label>原四列 CSV <input type="file" name="csv_file" accept=".csv,text/csv" required></label>
+      <button type="submit">开始核对</button>
+      <p class="hint">
+        行序任意；表头行可有可无。核对以开始取数时已提交的撤档记录为快照界线，核对期间继续撤档不影响本次结果，
+        也不会按每笔撤档重算整版。
+      </p>
+    </form>
+  </section>
+
+  {% if result %}
+  <section class="card">
+    <h2>核对结果：{{ result.publish_no }}</h2>
+    <p class="muted">
+      快照界线内撤档登记共 {{ result.cutoff }} 笔，其中发布后的撤档 {{ result.post_publication_withdrawals }} 笔，
+      对应 {{ result.post_publication_withdrawals + 1 }} 个可取数位置（含「发布时」）。
+    </p>
+
+    {% if result.recomputable %}
+      <div class="banner success">
+        整份表可以复算。最早能复算的位置：<strong>{{ result.earliest_label }}</strong>
+      </div>
+      <p>全部可取数位置：
+        {% for label in result.common_labels %}<span class="tag">{{ label }}</span>{% endfor %}
+      </p>
+    {% else %}
+      <div class="banner error">整份表无法用该发布号的馆藏记录复算。</div>
+      {% if result.no_common_position %}
+        <div class="banner warn">
+          各行分别能在某些位置匹配，但不存在共同位置——这些行不能来自同一次取数。
+        </div>
+      {% endif %}
+
+      {% if result.duplicate_line_nos %}
+        <h3>重复行号</h3>
+        <p>以下行号在上传文件中出现多次：
+          {% for line in result.duplicate_line_nos %}<span class="tag error-tag">{{ line }}</span>{% endfor %}
+        </p>
+      {% endif %}
+
+      {% if result.extra_line_nos %}
+        <h3>多出的行号</h3>
+        <p>原表中没有这些行号：
+          {% for line in result.extra_line_nos %}<span class="tag error-tag">{{ line }}</span>{% endfor %}
+        </p>
+      {% endif %}
+
+      {% if result.malformed_rows %}
+        <h3>格式错误的行</h3>
+        <table class="list">
+          <thead><tr><th>CSV 记录序号</th><th>原因</th><th>内容</th></tr></thead>
+          <tbody>
+          {% for item in result.malformed_rows %}
+            <tr><td>{{ item.record_no }}</td><td>{{ item.reason }}</td><td>{{ item.raw }}</td></tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+
+      {% if result.never_matched %}
+        <h3>从未匹配的行号</h3>
+        <table class="list">
+          <thead><tr><th>行号</th><th>原因</th></tr></thead>
+          <tbody>
+          {% for item in result.never_matched %}
+            <tr>
+              <td>{{ item.line_no }}</td>
+              <td>
+                {% for reason in item.reasons %}<div>{{ reason }}</div>{% endfor %}
+              </td>
+            </tr>
+          {% endfor %}
+          </tbody>
+        </table>
+      {% endif %}
+
+      {% if result.blocking_unuploaded %}
+        <h3>未上传的原表行（在所有位置都有完整组）</h3>
+        <p class="hint">这些原表行在任何可取数位置都不会被略去，整份导出必须包含它们：
+          {% for line in result.blocking_unuploaded %}<span class="tag error-tag">{{ line }}</span>{% endfor %}
+        </p>
+      {% endif %}
+    {% endif %}
+
+    <details>
+      <summary>逐行匹配明细（{{ result.line_verdicts|length }} 行）</summary>
+      <table class="list">
+        <thead>
+          <tr><th>行号</th><th>旧名</th><th>今名</th><th>上传依据档号</th><th>是否匹配</th><th>可匹配位置 / 原因</th></tr>
+        </thead>
+        <tbody>
+        {% for v in result.line_verdicts %}
+          <tr>
+            <td>{{ v.line_no }}</td>
+            <td>{{ v.uploaded_old }}</td>
+            <td>{{ v.uploaded_new }}</td>
+            <td>{{ v.uploaded_evidence }}</td>
+            <td>{{ '是' if v.matched else '否' }}</td>
+            <td>
+              {% if v.matched %}
+                {% for label in v.interval_labels %}<div class="tag">{{ label }}</div>{% endfor %}
+              {% else %}
+                {% for reason in v.reasons %}<div>{{ reason }}</div>{% endfor %}
+              {% endif %}
+            </td>
+          </tr>
+        {% endfor %}
+        </tbody>
+      </table>
+    </details>
+  </section>
+  {% endif %}
+</main>
+</body>
+</html>

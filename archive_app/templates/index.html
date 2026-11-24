@@ -64,6 +64,13 @@
   </section>
 
   <section class="card">
+    <h2>核对：转存 CSV 整表复算</h2>
+    <p class="hint">地方志办公室转存来的地名对照表，可在此选择发布号并上传原四列 CSV，
+      核对整份文件能否用馆藏记录复算，并找出最早的可取数位置。</p>
+    <p><a class="button-link" href="{{ url_for('main.verify_form') }}">进入核对入口</a></p>
+  </section>
+
+  <section class="card">
     <h2>读者：按发布号下载</h2>
     {% if publications %}
       <table class="list">
